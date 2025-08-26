@@ -1,0 +1,212 @@
+﻿@page "/dashboard/games"
+@model TwitchBotAnalytics.Pages.Dashboard.GamesModel
+@{
+    ViewData["Title"] = "Game Analytics";
+    Layout = "_Layout";
+}
+
+<!-- Game Selection -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5>Select Game Category for Detailed Analysis</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    @foreach (var game in Model.AllGames.Take(12))
+                    {
+                        <div class="col-xl-2 col-lg-3 col-md-4 col-sm-6 mb-2">
+                            <a href="/dashboard/games?gameFilter=@Uri.EscapeDataString(game.Game)"
+                               class="btn @(Model.GameFilter == game.Game ? "btn-primary" : "btn-outline-primary") w-100 text-start">
+                                <div class="fw-bold">@game.Game</div>
+                                <small class="d-block text-muted">@game.TotalStreams streams</small>
+                                <small class="d-block text-muted">@game.AvgPeakViewers avg viewers</small>
+                            </a>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.SelectedGame != null)
+{
+    <!-- Game Detail Metrics -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-2 col-md-6">
+            <div class="card metric-card text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedGame.TotalStreams</h4>
+                    <small>Total Streams</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-6">
+            <div class="card metric-card success text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedGame.UniqueStreamers</h4>
+                    <small>Streamers</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-6">
+            <div class="card metric-card warning text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedGame.AvgStreamDuration.ToString("F1")h</h4>
+                    <small>Avg Duration</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-6">
+            <div class="card metric-card danger text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedGame.AvgPeakViewers.ToString("N0")</h4>
+                    <small>Avg Viewers</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-6">
+            <div class="card bg-info text-white text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedGame.TotalMessages.ToString("N0")</h4>
+                    <small>Messages</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-6">
+            <div class="card bg-dark text-white text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedGame.EngagementRate</h4>
+                    <small>Msg/Viewer</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="card chart-container">
+                <div class="card-header">
+                    <h5>@Model.SelectedGame.GameCategory - Activity by Hour</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="gameEngagementChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card chart-container">
+                <div class="card-header">
+                    <h5>Top Streamers</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="topStreamersChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Streamers Table -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Top Streamers for @Model.SelectedGame.GameCategory</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Channel</th>
+                                    <th>Stream Count</th>
+                                    <th>Avg Duration</th>
+                                    <th>Avg Viewers</th>
+                                    <th>Total Messages</th>
+                                    <th>Performance</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var streamer in Model.GameStreams)
+                                {
+                                    <tr>
+                                        <td>
+                                            <a href="/dashboard/channels?channelFilter=@streamer.ChannelId" class="text-decoration-none">
+                                                @streamer.ChannelId
+                                            </a>
+                                        </td>
+                                        <td><span class="badge bg-primary">@streamer.StreamCount</span></td>
+                                        <td>@streamer.AvgDuration h</td>
+                                        <td>@streamer.AvgViewers.ToString("N0")</td>
+                                        <td>@streamer.TotalMessages.ToString("N0")</td>
+                                        <td>
+                                            @{
+                                                var performance = streamer.TotalMessages > 1000 ? "High" : streamer.TotalMessages > 500 ? "Medium" : "Low";
+                                                var badgeClass = performance == "High" ? "bg-success" : performance == "Medium" ? "bg-warning" : "bg-secondary";
+                                            }
+                                            <span class="badge @badgeClass">@performance Engagement</span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @section Scripts {
+        <script>
+            // Game Engagement Chart
+            const engagementCtx = document.getElementById('gameEngagementChart').getContext('2d');
+            new Chart(engagementCtx, {
+                type: 'line',
+                data: {
+                    labels: [@string.Join(",", Model.GameEngagement.Select(g => g.Hour))],
+                    datasets: [{
+                        label: 'Streams',
+                        data: [@string.Join(",", Model.GameEngagement.Select(g => g.StreamCount))],
+                        borderColor: '#6f42c1',
+                        backgroundColor: 'rgba(111, 66, 193, 0.1)',
+                        yAxisID: 'y'
+                    }, {
+                        label: 'Messages',
+                        data: [@string.Join(",", Model.GameEngagement.Select(g => g.MessageCount))],
+                        borderColor: '#ffc107',
+                        backgroundColor: 'rgba(255, 193, 7, 0.1)',
+                        yAxisID: 'y1'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { type: 'linear', display: true, position: 'left' },
+                        y1: { type: 'linear', display: true, position: 'right' }
+                    }
+                }
+            });
+
+            // Top Streamers Chart
+            const streamersCtx = document.getElementById('topStreamersChart').getContext('2d');
+            new Chart(streamersCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: [@Html.Raw(string.Join(",", Model.GameStreams.Take(5).Select(s => $"'{s.ChannelId}'")))],
+                    datasets: [{
+                        data: [@string.Join(",", Model.GameStreams.Take(5).Select(s => s.StreamCount))],
+                        backgroundColor: ['#6f42c1', '#0dcaf0', '#198754', '#ffc107', '#dc3545']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false
+                }
+            });
+        </script>
+    }
+}

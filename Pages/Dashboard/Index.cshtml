@@ -1,0 +1,300 @@
+﻿@page "/dashboard"
+@model TwitchBotAnalytics.Pages.Dashboard.IndexModel
+@{
+    ViewData["Title"] = "Dashboard Overview";
+    Layout = "_Layout";
+}
+
+<!-- Metrics Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-3 col-md-6">
+        <div class="card metric-card h-100">
+            <div class="card-body d-flex align-items-center">
+                <div class="flex-grow-1">
+                    <h3 class="mb-0">@Model.TopChannels.Sum(c => c.TotalMessages).ToString("N0")</h3>
+                    <p class="mb-0 opacity-75">Total Messages</p>
+                </div>
+                <div class="ms-3">
+                    <i class="fas fa-comments fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-3 col-md-6">
+        <div class="card metric-card success h-100">
+            <div class="card-body d-flex align-items-center">
+                <div class="flex-grow-1">
+                    <h3 class="mb-0">@Model.TopChannels.Sum(c => c.UniqueUsersCount).ToString("N0")</h3>
+                    <p class="mb-0 opacity-75">Unique Users</p>
+                </div>
+                <div class="ms-3">
+                    <i class="fas fa-users fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-3 col-md-6">
+        <div class="card metric-card warning h-100">
+            <div class="card-body d-flex align-items-center">
+                <div class="flex-grow-1">
+                    <h3 class="mb-0">@Model.TopCommands.Sum(c => c.UsageCount).ToString("N0")</h3>
+                    <p class="mb-0 opacity-75">Bot Commands</p>
+                </div>
+                <div class="ms-3">
+                    <i class="fas fa-robot fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-3 col-md-6">
+        <div class="card metric-card danger h-100">
+            <div class="card-body d-flex align-items-center">
+                <div class="flex-grow-1">
+                    <h3 class="mb-0">@(Model.TopCommands.Any() ? Model.TopCommands.Average(c => c.SuccessRate).ToString("F1") + "%" : "0%")</h3>
+                    <p class="mb-0 opacity-75">Success Rate</p>
+                </div>
+                <div class="ms-3">
+                    <i class="fas fa-check-circle fa-2x opacity-75"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Charts Row -->
+<div class="row g-4 mb-4">
+    <!-- Hourly Activity Chart -->
+    <div class="col-lg-8">
+        <div class="card chart-container">
+            <div class="card-header bg-transparent border-0">
+                <h5 class="mb-0">
+                    <i class="fas fa-clock text-primary me-2"></i>
+                    Activity Throughout the Day
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="hourlyActivityChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Distribution -->
+    <div class="col-lg-4">
+        <div class="card chart-container">
+            <div class="card-header bg-transparent border-0">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-pie text-success me-2"></i>
+                    User Types
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="userTypeChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Secondary Charts Row -->
+<div class="row g-4 mb-4">
+    <!-- Top Channels -->
+    <div class="col-lg-6">
+        <div class="card chart-container">
+            <div class="card-header bg-transparent border-0">
+                <h5 class="mb-0">
+                    <i class="fas fa-trophy text-warning me-2"></i>
+                    Top Channels by Engagement
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="channelsChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Commands -->
+    <div class="col-lg-6">
+        <div class="card chart-container">
+            <div class="card-header bg-transparent border-0">
+                <h5 class="mb-0">
+                    <i class="fas fa-terminal text-info me-2"></i>
+                    Most Used Commands
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="commandsChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed Tables -->
+<div class="row g-4">
+    <!-- Channels Table -->
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Channel Performance</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Channel</th>
+                                <th>Messages</th>
+                                <th>Users</th>
+                                <th>Avg Viewers</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var channel in Model.TopChannels.Take(10))
+                            {
+                                <tr>
+                                    <td>
+                                        <a href="/dashboard/channels?channel=@channel.ChannelId" class="text-decoration-none">
+                                            @channel.ChannelId
+                                        </a>
+                                    </td>
+                                    <td><span class="badge bg-primary">@channel.TotalMessages.ToString("N0")</span></td>
+                                    <td>@channel.UniqueUsersCount.ToString("N0")</td>
+                                    <td>@channel.AvgViewers.ToString("N0")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Commands Table -->
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Command Statistics</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Command</th>
+                                <th>Usage</th>
+                                <th>Success Rate</th>
+                                <th>Response Time</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var command in Model.TopCommands.Take(10))
+                            {
+                                <tr>
+                                    <td>
+                                        <code>@command.Command</code>
+                                    </td>
+                                    <td><span class="badge bg-info">@command.UsageCount.ToString("N0")</span></td>
+                                    <td>
+                                        <span class="badge @(command.SuccessRate >= 90 ? "bg-success" : command.SuccessRate >= 70 ? "bg-warning" : "bg-danger")">
+                                            @command.SuccessRate%
+                                        </span>
+                                    </td>
+                                    <td>@command.AvgResponseTime ms</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Hourly Activity Chart
+        const hourlyCtx = document.getElementById('hourlyActivityChart').getContext('2d');
+        new Chart(hourlyCtx, {
+            type: 'line',
+            data: {
+                labels: [@string.Join(",", Model.HourlyActivity.Select(h => h.Hour))],
+                datasets: [{
+                    label: 'Messages',
+                    data: [@string.Join(",", Model.HourlyActivity.Select(h => h.MessageCount))],
+                    borderColor: '#6f42c1',
+                    backgroundColor: 'rgba(111, 66, 193, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: { title: { display: true, text: 'Hour of Day' } },
+                    y: { beginAtZero: true, title: { display: true, text: 'Messages' } }
+                }
+            }
+        });
+
+        // User Type Distribution (simulated data)
+        const userTypeCtx = document.getElementById('userTypeChart').getContext('2d');
+        new Chart(userTypeCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Viewers', 'Subscribers', 'Moderators'],
+                datasets: [{
+                    data: [70, 25, 5],
+                    backgroundColor: ['#6c757d', '#198754', '#dc3545']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false
+            }
+        });
+
+        // Top Channels Chart
+        const channelsCtx = document.getElementById('channelsChart').getContext('2d');
+        new Chart(channelsCtx, {
+            type: 'bar',
+            data: {
+                labels: [@Html.Raw(string.Join(",", Model.TopChannels.Take(5).Select(c => $"'{c.ChannelId}'")))],
+                datasets: [{
+                    label: 'Messages',
+                    data: [@string.Join(",", Model.TopChannels.Take(5).Select(c => c.TotalMessages))],
+                    backgroundColor: '#0dcaf0'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // Top Commands Chart
+        const commandsCtx = document.getElementById('commandsChart').getContext('2d');
+        new Chart(commandsCtx, {
+            type: 'bar',  // Cambiar de 'horizontalBar' a 'bar'
+            data: {
+                labels: [@Html.Raw(string.Join(",", Model.TopCommands.Take(5).Select(c => $"'{c.Command}'")))],
+                datasets: [{
+                    label: 'Usage',
+                    data: [@string.Join(",", Model.TopCommands.Take(5).Select(c => c.UsageCount))],
+                    backgroundColor: '#ffc107'
+                }]
+            },
+            options: {
+                indexAxis: 'y',  // AGREGAR ESTA LÍNEA para hacerlo horizontal
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } }
+            }
+        });
+    </script>
+}

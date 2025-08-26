@@ -1,0 +1,253 @@
+﻿@page "/dashboard/commands"
+@model TwitchBotAnalytics.Pages.Dashboard.CommandsModel
+@{
+    ViewData["Title"] = "Command Analytics";
+    Layout = "_Layout";
+}
+
+<!-- Command Selection -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5>Select Command for Detailed Analysis</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    @foreach (var command in Model.AllCommands.Take(16))
+                    {
+                        <div class="col-xl-2 col-lg-3 col-md-4 col-sm-6 mb-2">
+                            <a href="/dashboard/commands?commandFilter=@command.Command"
+                               class="btn @(Model.CommandFilter == command.Command ? "btn-primary" : "btn-outline-primary") w-100">
+                                <code>@command.Command</code>
+                                <small class="d-block">@command.UsageCount.ToString("N0") uses</small>
+                            </a>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.SelectedCommand != null)
+{
+    <!-- Command Detail Metrics -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-2 col-md-6">
+            <div class="card metric-card text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedCommand.TotalUsage.ToString("N0")</h4>
+                    <small>Total Usage</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-6">
+            <div class="card metric-card success text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedCommand.OverallSuccessRate%</h4>
+                    <small>Success Rate</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-6">
+            <div class="card metric-card warning text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedCommand.AvgResponseTime ms</h4>
+                    <small>Avg Response</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-6">
+            <div class="card metric-card danger text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedCommand.UniqueUsers</h4>
+                    <small>Unique Users</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-6">
+            <div class="card bg-info text-white text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedCommand.UniqueChannels</h4>
+                    <small>Channels</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-6">
+            <div class="card bg-dark text-white text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedCommand.TotalParameters</h4>
+                    <small>Parameters</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="card chart-container">
+                <div class="card-header">
+                    <h5>@Model.SelectedCommand.CommandName - Performance by Hour</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="commandPerformanceChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card chart-container">
+                <div class="card-header">
+                    <h5>Response Time Distribution</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="responseTimeChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Usage by Channel -->
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Top Channels Using @Model.SelectedCommand.CommandName</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Channel</th>
+                                    <th>Usage Count</th>
+                                    <th>Success Rate</th>
+                                    <th>Avg Response Time</th>
+                                    <th>Performance</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var channel in Model.CommandChannels)
+                                {
+                                    <tr>
+                                        <td>
+                                            <a href="/dashboard/channels?channelFilter=@channel.ChannelId" class="text-decoration-none">
+                                                @channel.ChannelId
+                                            </a>
+                                        </td>
+                                        <td><span class="badge bg-primary">@channel.UsageCount.ToString("N0")</span></td>
+                                        <td>
+                                            <span class="badge @(channel.SuccessRate >= 90 ? "bg-success" : channel.SuccessRate >= 70 ? "bg-warning" : "bg-danger")">
+                                                @channel.SuccessRate%
+                                            </span>
+                                        </td>
+                                        <td>@channel.AvgResponseTime ms</td>
+                                        <td>
+                                            <div class="progress" style="height: 20px;">
+                                                <div class="progress-bar @(channel.AvgResponseTime <= 500 ? "bg-success" : channel.AvgResponseTime <= 1000 ? "bg-warning" : "bg-danger")"
+                                                     style="width: @Math.Min(100, (2000 - channel.AvgResponseTime) / 20)%">
+                                                    @(channel.AvgResponseTime <= 500 ? "Fast" : channel.AvgResponseTime <= 1000 ? "Medium" : "Slow")
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Command Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <strong>Command:</strong> <code>@Model.SelectedCommand.CommandName</code>
+                    </div>
+                    <div class="mb-3">
+                        <strong>Most Common Parameter:</strong>
+                        <br><code>@(string.IsNullOrEmpty(Model.SelectedCommand.MostCommonParameter) ? "No parameters" : Model.SelectedCommand.MostCommonParameter)</code>
+                    </div>
+                    <div class="mb-3">
+                        <strong>Usage Frequency:</strong>
+                        <br>@( (Model.SelectedCommand.TotalUsage / 24.0).ToString("F1") ) uses per hour average
+                    </div>
+                    <div class="mb-3">
+                        <strong>Popularity:</strong>
+                        <br>
+                        @if (Model.AllCommands.OrderByDescending(c => c.UsageCount).Take(5).Any(c => c.Command == Model.SelectedCommand.CommandName))
+                        {
+                            <span class="badge bg-success">Top 5 Command</span>
+                        }
+                        else if (Model.AllCommands.OrderByDescending(c => c.UsageCount).Take(10).Any(c => c.Command == Model.SelectedCommand.CommandName))
+                        {
+                            <span class="badge bg-warning">Top 10 Command</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Standard Command</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @section Scripts {
+        <script>
+            // Command Performance Chart
+            const performanceCtx = document.getElementById('commandPerformanceChart').getContext('2d');
+            new Chart(performanceCtx, {
+                type: 'line',
+                data: {
+                    labels: [@string.Join(",", Model.CommandPerformance.Select(p => p.Hour))],
+                    datasets: [{
+                        label: 'Usage Count',
+                        data: [@string.Join(",", Model.CommandPerformance.Select(p => p.UsageCount))],
+                        borderColor: '#6f42c1',
+                        backgroundColor: 'rgba(111, 66, 193, 0.1)',
+                        yAxisID: 'y'
+                    }, {
+                        label: 'Success Rate %',
+                        data: [@string.Join(",", Model.CommandPerformance.Select(p => p.SuccessRate))],
+                        borderColor: '#198754',
+                        backgroundColor: 'rgba(25, 135, 84, 0.1)',
+                        yAxisID: 'y1'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { type: 'linear', display: true, position: 'left' },
+                        y1: { type: 'linear', display: true, position: 'right', max: 100 }
+                    }
+                }
+            });
+
+            // Response Time Chart
+            const responseCtx = document.getElementById('responseTimeChart').getContext('2d');
+            new Chart(responseCtx, {
+                type: 'bar',
+                data: {
+                    labels: [@string.Join(",", Model.CommandPerformance.Select(p => p.Hour))],
+                    datasets: [{
+                        label: 'Response Time (ms)',
+                        data: [@string.Join(",", Model.CommandPerformance.Select(p => p.AvgResponseTime))],
+                        backgroundColor: '#ffc107'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } }
+                }
+            });
+        </script>
+    }
+}

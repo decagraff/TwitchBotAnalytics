@@ -1,0 +1,193 @@
+﻿@page "/dashboard/users"
+@model TwitchBotAnalytics.Pages.Dashboard.UsersModel
+@{
+    ViewData["Title"] = "User Analytics";
+}
+
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h1 class="display-4 text-primary">User Analytics</h1>
+            <p class="lead">Search and analyze individual user behavior</p>
+        </div>
+    </div>
+
+    <!-- Search Form -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <form method="post" asp-page-handler="Search" class="d-flex">
+                <input type="text" asp-for="SearchTerm" class="form-control me-2"
+                       placeholder="Search username..." value="@Model.SearchTerm">
+                <button type="submit" class="btn btn-primary">Search</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Search Results -->
+    @if (Model.SearchResults.Any())
+    {
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Search Results for "@Model.SearchTerm"</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Username</th>
+                                        <th>Channel</th>
+                                        <th>Total Messages</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var user in Model.SearchResults)
+                                    {
+                                        <tr>
+                                            <td><strong>@user.Username</strong></td>
+                                            <td>@user.ChannelId</td>
+                                            <td><span class="badge bg-primary">@user.TotalMessages.ToString("N0")</span></td>
+                                            <td>
+                                                @if (user.IsModerator)
+                                                {
+                                                    <span class="badge bg-danger me-1">MOD</span>
+                                                }
+                                                @if (user.IsSubscriber)
+                                                {
+                                                    <span class="badge bg-success">SUB</span>
+                                                }
+                                                @if (!user.IsModerator && !user.IsSubscriber)
+                                                {
+                                                    <span class="badge bg-secondary">VIEWER</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                <a href="/dashboard/users?username=@user.Username" class="btn btn-sm btn-outline-primary">
+                                                    View Details
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- User Detail -->
+    @if (Model.SelectedUser != null)
+    {
+        <div class="row">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-info text-white">
+                        <h5><i class="fas fa-user"></i> @Model.SelectedUser.Username Details</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-sm-4"><strong>Channel:</strong></div>
+                            <div class="col-sm-8">@Model.SelectedUser.ChannelId</div>
+                        </div>
+                        <div class="row mt-2">
+                            <div class="col-sm-4"><strong>Total Messages:</strong></div>
+                            <div class="col-sm-8">
+                                <span class="badge bg-primary fs-6">@Model.SelectedUser.TotalMessages.ToString("N0")</span>
+                            </div>
+                        </div>
+                        <div class="row mt-2">
+                            <div class="col-sm-4"><strong>Days Active:</strong></div>
+                            <div class="col-sm-8">@Model.SelectedUser.DaysActive days</div>
+                        </div>
+                        <div class="row mt-2">
+                            <div class="col-sm-4"><strong>Messages/Day:</strong></div>
+                            <div class="col-sm-8">@Model.SelectedUser.MessagesPerDay</div>
+                        </div>
+                        <div class="row mt-2">
+                            <div class="col-sm-4"><strong>Engagement Level:</strong></div>
+                            <div class="col-sm-8">
+                                <span class="badge @(Model.SelectedUser.EngagementLevel switch
+                                      {
+                                          "High" => "bg-success",
+                                          "Medium" => "bg-warning",
+                                          "Low" => "bg-secondary",
+                                          _ => "bg-light text-dark"
+                                      })">
+                                @Model.SelectedUser.EngagementLevel
+                            </span>
+                        </div>
+                    </div>
+                    <div class="row mt-2">
+                        <div class="col-sm-4"><strong>Status:</strong></div>
+                        <div class="col-sm-8">
+                            @if (Model.SelectedUser.IsModerator)
+                                {
+                                    <span class="badge bg-danger me-1">MODERATOR</span>
+                                }
+                                @if (Model.SelectedUser.IsSubscriber)
+                                {
+                                    <span class="badge bg-success">SUBSCRIBER</span>
+                                }
+                                @if (!Model.SelectedUser.IsModerator && !Model.SelectedUser.IsSubscriber)
+                                {
+                                    <span class="badge bg-secondary">VIEWER</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Engagement Metrics</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="userEngagementChart" height="300"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@if (Model.SelectedUser != null)
+{
+    @section Scripts {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script>
+            const ctx = document.getElementById('userEngagementChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Messages per Day', 'Avg Messages per Day'],
+                    datasets: [{
+                        data: [@Model.SelectedUser.MessagesPerDay, Math.max(0, 20 - @Model.SelectedUser.MessagesPerDay)],
+                        backgroundColor: ['#36A2EB', '#E5E5E5'],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        },
+                        title: {
+                            display: true,
+                            text: 'Daily Activity Level'
+                        }
+                    }
+                }
+            });
+        </script>
+    }
+}

@@ -1,0 +1,194 @@
+﻿@page "/dashboard/channels"
+@model TwitchBotAnalytics.Pages.Dashboard.ChannelsModel
+@{
+    ViewData["Title"] = "Channel Analytics";
+    Layout = "_Layout";
+}
+
+<!-- Channel Selection -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5>Select Channel for Detailed Analysis</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    @foreach (var channel in Model.AllChannels.Take(12))
+                    {
+                        <div class="col-md-3 mb-2">
+                            <a href="/dashboard/channels?channelFilter=@channel.ChannelId"
+                               class="btn @(Model.ChannelFilter == channel.ChannelId ? "btn-primary" : "btn-outline-primary") w-100">
+                                @channel.ChannelId
+                                <small class="d-block">@channel.TotalMessages.ToString("N0") msgs</small>
+                            </a>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.SelectedChannel != null)
+{
+    <!-- Channel Detail Metrics -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-2 col-md-4">
+            <div class="card metric-card text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedChannel.TotalMessages.ToString("N0")</h4>
+                    <small>Messages</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card metric-card success text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedChannel.UniqueUsersCount.ToString("N0")</h4>
+                    <small>Unique Users</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card metric-card warning text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedChannel.PeakViewers.ToString("N0")</h4>
+                    <small>Peak Viewers</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card metric-card danger text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedChannel.TotalEmotes.ToString("N0")</h4>
+                    <small>Total Emotes</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card bg-info text-white text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedChannel.SubscriberCount</h4>
+                    <small>Subscribers</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-2 col-md-4">
+            <div class="card bg-dark text-white text-center h-100">
+                <div class="card-body">
+                    <h4>@Model.SelectedChannel.ModeratorCount</h4>
+                    <small>Moderators</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="card chart-container">
+                <div class="card-header">
+                    <h5>@Model.SelectedChannel.ChannelId - Hourly Activity</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="channelHourlyChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card chart-container">
+                <div class="card-header">
+                    <h5>Top Commands Used</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="channelCommandsChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Commands Table -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5>Command Performance for @Model.SelectedChannel.ChannelId</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Command</th>
+                                    <th>Usage Count</th>
+                                    <th>Success Rate</th>
+                                    <th>Avg Response Time</th>
+                                    <th>Unique Users</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var command in Model.ChannelCommands)
+                                {
+                                    <tr>
+                                        <td><code>@command.Command</code></td>
+                                        <td><span class="badge bg-primary">@command.UsageCount.ToString("N0")</span></td>
+                                        <td>
+                                            <span class="badge @(command.SuccessRate >= 90 ? "bg-success" : command.SuccessRate >= 70 ? "bg-warning" : "bg-danger")">
+                                                @command.SuccessRate%
+                                            </span>
+                                        </td>
+                                        <td>@command.AvgResponseTime ms</td>
+                                        <td>@command.UserCount</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @section Scripts {
+        <script>
+            // Channel Hourly Activity
+            const hourlyCtx = document.getElementById('channelHourlyChart').getContext('2d');
+            new Chart(hourlyCtx, {
+                type: 'line',
+                data: {
+                    labels: [@string.Join(",", Model.ChannelHourlyActivity.Select(h => h.Hour))],
+                    datasets: [{
+                        label: 'Messages',
+                        data: [@string.Join(",", Model.ChannelHourlyActivity.Select(h => h.MessageCount))],
+                        borderColor: '#6f42c1',
+                        backgroundColor: 'rgba(111, 66, 193, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false
+                }
+            });
+
+            // Channel Commands
+            const commandsCtx = document.getElementById('channelCommandsChart').getContext('2d');
+            new Chart(commandsCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: [@Html.Raw(string.Join(",", Model.ChannelCommands.Take(5).Select(c => $"'{c.Command}'")))],
+                    datasets: [{
+                        data: [@string.Join(",", Model.ChannelCommands.Take(5).Select(c => c.UsageCount))],
+                        backgroundColor: ['#6f42c1', '#0dcaf0', '#198754', '#ffc107', '#dc3545']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false
+                }
+            });
+        </script>
+    }
+}

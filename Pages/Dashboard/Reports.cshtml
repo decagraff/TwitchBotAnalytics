@@ -1,0 +1,265 @@
+﻿@page "/dashboard/reports"
+@model TwitchBotAnalytics.Pages.Dashboard.ReportsModel
+@using TwitchBotAnalytics.Models
+@{
+    ViewData["Title"] = "Reports & Analytics";
+    Layout = "_Layout";
+}
+
+<!-- Report Selection -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5>Generate Analytics Reports</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" asp-page-handler="GenerateReport">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <label class="form-label">Report Type</label>
+                            <select asp-for="ReportType" class="form-select">
+                                <option value="">Select Report Type</option>
+                                <option value="overview">Platform Overview</option>
+                                <option value="channels">Channel Performance</option>
+                                <option value="commands">Bot Commands Analysis</option>
+                                <option value="users">User Engagement</option>
+                                <option value="games">Game Categories</option>
+                                <option value="performance">System Performance</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Start Date</label>
+                            <input asp-for="StartDate" type="date" class="form-control">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">End Date</label>
+                            <input asp-for="EndDate" type="date" class="form-control">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">&nbsp;</label>
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="fas fa-chart-bar"></i> Generate
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Available Reports -->
+<div class="row g-4 mb-4">
+    @foreach (var template in Model.AvailableReports)
+    {
+        <div class="col-lg-4 col-md-6">
+            <div class="card h-100">
+                <div class="card-body text-center">
+                    <div class="mb-3">
+                        <i class="@template.Icon fa-3x text-primary"></i>
+                    </div>
+                    <h5 class="card-title">@template.Name</h5>
+                    <p class="card-text text-muted">@template.Description</p>
+                    <small class="text-muted">
+                        <i class="fas fa-clock"></i> Est. @template.EstimatedTime
+                    </small>
+                </div>
+                <div class="card-footer">
+                    <form method="post" asp-page-handler="GenerateReport" class="d-inline">
+                        <input type="hidden" name="ReportType" value="@template.Id">
+                        <button type="submit" class="btn btn-outline-primary btn-sm me-2">
+                            <i class="fas fa-eye"></i> Preview
+                        </button>
+                    </form>
+                    <form method="post" asp-page-handler="ExportCsv" class="d-inline">
+                        <input type="hidden" name="ReportType" value="@template.Id">
+                        <button type="submit" class="btn btn-outline-success btn-sm">
+                            <i class="fas fa-download"></i> Export CSV
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@if (Model.GeneratedReport != null)
+{
+    <!-- Generated Report -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="mb-0">Generated Report: @Model.GeneratedReport.ReportType</h5>
+                        <small class="text-muted">
+                            Generated on @Model.GeneratedReport.GeneratedAt.ToString("yyyy-MM-dd HH:mm:ss") |
+                            Date Range: @Model.GeneratedReport.DateRange
+                        </small>
+                    </div>
+                    <div>
+                        <form method="post" asp-page-handler="ExportCsv" class="d-inline">
+                            <input type="hidden" name="ReportType" value="@Model.GeneratedReport.ReportType">
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-file-csv"></i> Export to CSV
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                <div class="card-body">
+                    @if (Model.GeneratedReport.ReportType == "overview")
+                    {
+                        var data = (OverviewReportData)Model.GeneratedReport.Data;
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <div class="card bg-primary text-white text-center">
+                                    <div class="card-body">
+                                        <h3>@data.TotalChannels</h3>
+                                        <small>Total Channels</small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card bg-success text-white text-center">
+                                    <div class="card-body">
+                                        <h3>@data.TotalMessages.ToString("N0")</h3>
+                                        <small>Total Messages</small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card bg-info text-white text-center">
+                                    <div class="card-body">
+                                        <h3>@data.TotalUsers.ToString("N0")</h3>
+                                        <small>Total Users</small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card bg-warning text-white text-center">
+                                    <div class="card-body">
+                                        <h3>@data.AvgSuccessRate%</h3>
+                                        <small>Avg Success Rate</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-3">
+                            <div class="alert alert-info">
+                                <strong>Peak Activity Hour:</strong> @data.PeakHour:00 - @((data.PeakHour + 1) % 24):00<br>
+                                <strong>Report Generated:</strong> @data.GeneratedAt.ToString("yyyy-MM-dd HH:mm:ss")
+                            </div>
+                        </div>
+                    }
+                    else if (Model.GeneratedReport.ReportType == "channels")
+                    {
+                        var channels = (List<ChannelEngagementKpi>)Model.GeneratedReport.Data;
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Channel</th>
+                                        <th>Messages</th>
+                                        <th>Users</th>
+                                        <th>Avg Viewers</th>
+                                        <th>Engagement Rate</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var channel in channels)
+                                    {
+                                        <tr>
+                                            <td>@channel.ChannelId</td>
+                                            <td>@channel.TotalMessages.ToString("N0")</td>
+                                            <td>@channel.UniqueUsersCount.ToString("N0")</td>
+                                            <td>@channel.AvgViewers.ToString("N0")</td>
+                                            <td>@channel.EngagementRate%</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else if (Model.GeneratedReport.ReportType == "commands")
+                    {
+                        var commands = (List<CommandUsageKpi>)Model.GeneratedReport.Data;
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Command</th>
+                                        <th>Usage Count</th>
+                                        <th>Success Rate</th>
+                                        <th>Response Time</th>
+                                        <th>Users</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var command in commands)
+                                    {
+                                        <tr>
+                                            <td><code>@command.Command</code></td>
+                                            <td>@command.UsageCount.ToString("N0")</td>
+                                            <td>
+                                                <span class="badge @(command.SuccessRate >= 90 ? "bg-success" : command.SuccessRate >= 70 ? "bg-warning" : "bg-danger")">
+                                                    @command.SuccessRate%
+                                                </span>
+                                            </td>
+                                            <td>@command.AvgResponseTime ms</td>
+                                            <td>@command.UserCount</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-info">
+                            Report data preview not available for this report type.
+                            Use the Export CSV button to download the full report.
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        // Auto-refresh functionality
+        let refreshInterval;
+
+        function startAutoRefresh() {
+            refreshInterval = setInterval(() => {
+                // Refresh current report if one is displayed
+                if (document.querySelector('.card-header h5').textContent.includes('Generated Report:')) {
+                    location.reload();
+                }
+            }, 300000); // 5 minutes
+        }
+
+        function stopAutoRefresh() {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+            }
+        }
+
+        // Start auto-refresh when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            startAutoRefresh();
+        });
+
+        // Stop auto-refresh when page is hidden
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden) {
+                stopAutoRefresh();
+            } else {
+                startAutoRefresh();
+            }
+        });
+    </script>
+}
